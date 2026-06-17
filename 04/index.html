@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>آزمایشگاه استخراج نقطه‌ای | نسخه پیش‌نمایش</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.0.0/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+
+    <style>
+        :root {
+            --bg-main: #f8fafc; 
+            --bg-card: #ffffff; 
+            --bg-input: #f1f5f9;
+            --text-main: #0f172a; 
+            --text-muted: #64748b; 
+            --border: #e2e8f0;
+            --primary: #2563eb; 
+            --shadow: 0 10px 25px rgba(0, 0, 0, 0.05); 
+        }
+
+        body { 
+            font-family: 'Vazirmatn', sans-serif; 
+            background: var(--bg-main); 
+            color: var(--text-main); 
+            margin: 0; padding: 20px; min-height: 100vh;
+        }
+        
+        .header { 
+            display: flex; justify-content: space-between; align-items: center; 
+            margin-bottom: 25px; padding: 20px 30px; 
+            background: var(--bg-card); 
+            border-radius: 20px; box-shadow: var(--shadow); border: 1px solid var(--border); 
+        }
+        
+        .header h1 { 
+            margin: 0; font-size: 1.8em; font-weight: 900; color: #1e293b;
+        }
+
+        .container { display: grid; grid-template-columns: 350px 1fr; gap: 20px; }
+        @media (max-width: 1024px) { .container { grid-template-columns: 1fr; } }
+
+        .glass-panel { 
+            background: var(--bg-card); 
+            border: 1px solid var(--border); border-radius: 20px; 
+            padding: 25px; box-shadow: var(--shadow); margin-bottom: 20px; 
+        }
+        
+        .panel-title { 
+            font-size: 1.1em; font-weight: 800; margin-bottom: 20px; 
+            color: var(--primary); border-bottom: 2px dashed var(--border); padding-bottom: 10px; 
+        }
+        
+        .form-group { margin-bottom: 15px; }
+        .row-group { display: flex; gap: 10px; }
+        .row-group .form-group { flex: 1; margin-bottom: 0; }
+        
+        label { display: block; font-size: 0.85em; margin-bottom: 8px; color: var(--text-muted); font-weight: 700; }
+        input, select { 
+            width: 100%; padding: 10px 12px; background: var(--bg-input); 
+            color: var(--text-main); border: 1px solid var(--border); border-radius: 10px; 
+            font-family: inherit; font-size: 0.9em; box-sizing: border-box; transition: 0.2s; outline: none;
+        }
+        input:focus, select:focus { border-color: var(--primary); background: #fff; }
+
+        button.action-btn { 
+            background: var(--primary); color: white; 
+            border: none; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; 
+            width: 100%; transition: 0.2s; font-size: 1em; margin-top: 10px;
+        }
+        button.action-btn:hover { background: #1d4ed8; transform: translateY(-2px); }
+        button.action-btn:disabled { background: #94a3b8; cursor: not-allowed; transform: none; }
+        
+        button.export-btn { background: #10b981; }
+        button.export-btn:hover { background: #059669; }
+        
+        .chart-wrapper { position: relative; height: 350px; width: 100%; margin-bottom: 20px; }
+        .badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 0.8em; font-weight: bold; background: #dbeafe; color: #1e40af; }
+        
+        /* استایل جدول پیش‌نمایش */
+        .table-wrapper {
+            max-height: 350px; overflow-y: auto; 
+            border: 1px solid var(--border); border-radius: 10px;
+        }
+        table { width: 100%; border-collapse: collapse; text-align: right; font-size: 0.9em; }
+        thead { background: #f8fafc; position: sticky; top: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        th, td { padding: 12px 15px; border-bottom: 1px solid var(--border); }
+        th { font-weight: 800; color: #475569; }
+        tbody tr:hover { background: #f1f5f9; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>اسکالپل زمانی | مشاهده پیش از خروجی 🔬</h1>
+    </div>
+    <div class="badge" id="dataStatus">دیتا لود نشده ❌</div>
+</div>
+
+<div class="container">
+    <!-- ستون تنظیمات -->
+    <div>
+        <div class="glass-panel">
+            <div class="panel-title">۱. ورود اطلاعات خام</div>
+            <div class="form-group">
+                <label>فایل اکسل دیتای روزانه:</label>
+                <input type="file" id="excelFile" accept=".xlsx, .xls" onchange="loadExcelData()">
+            </div>
+            <div class="row-group">
+                <div class="form-group"><label>از (شمسی):</label><input type="text" id="fromDate" placeholder="1401/01/01"></div>
+                <div class="form-group"><label>تا (شمسی):</label><input type="text" id="toDate" placeholder="1403/12/29"></div>
+            </div>
+        </div>
+
+        <div class="glass-panel" id="configPanel">
+            <div class="panel-title">۲. معماری استخراج</div>
+            
+            <div class="form-group">
+                <label>طول دوره:</label>
+                <select id="timeframe">
+                    <option value="monthly" selected>ماهانه (مثال: 1404-01)</option>
+                    <option value="quarterly">سه‌ماهه (مثال: 1404-q1)</option>
+                    <option value="semi">شش‌ماهه (مثال: 1404-h1)</option>
+                    <option value="annual">سالانه (مثال: 1404)</option>
+                    <option value="weekly">هفتگی (مثال: 1404-w05)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>کدام قیمت استخراج شود؟</label>
+                <select id="targetColumn">
+                    <option value="close">قیمت پایانی (Close)</option>
+                    <option value="last">آخرین قیمت معامله (Last)</option>
+                    <option value="open">اولین قیمت (Open)</option>
+                    <option value="high">بیشترین قیمت (High)</option>
+                    <option value="low">کمترین قیمت (Low)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>این قیمت مربوط به کجای دوره باشد؟</label>
+                <select id="timingPoint">
+                    <option value="first">روز اول دوره</option>
+                    <option value="middle">روز وسط دوره</option>
+                    <option value="last" selected>روز آخر دوره</option>
+                    <option value="average">میانگین کل دوره</option>
+                </select>
+            </div>
+
+            <button class="action-btn" id="extractBtn" onclick="processAndRender()" disabled>اعمال تغییرات و پیش‌نمایش ⚡</button>
+            <button class="action-btn export-btn" id="exportBtn" style="display: none;" onclick="exportFilteredData()">دانلود فایل نهایی (Excel) 📥</button>
+        </div>
+    </div>
+
+    <!-- ستون نمایش گرافیکی و جدولی -->
+    <div>
+        <div class="glass-panel">
+            <div class="panel-title" style="display: flex; justify-content: space-between; align-items: center;">
+                <span>نمودار تک‌نقطه‌ای (لگاریتمی)</span>
+                <span id="chartSubtitle" class="badge" style="background: #f1f5f9; color: #475569;">منتظر پردازش...</span>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="mainChart"></canvas>
+            </div>
+        </div>
+
+        <div class="glass-panel">
+            <div class="panel-title">جدول پیش‌نمایش داده‌ها (همین اعداد در اکسل ذخیره می‌شوند)</div>
+            <div class="table-wrapper">
+                <table id="previewTable">
+                    <thead>
+                        <tr>
+                            <th>دوره زمانی</th>
+                            <th>تاریخ روز استخراج شده</th>
+                            <th>قیمت استخراج شده</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="3" style="text-align: center; color: #94a3b8;">دکمه "اعمال تغییرات" را بزنید...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let rawData = [];
+    let aggregatedData = [];
+    let myChart = null;
+
+    // تابع ۱: فقط فایل را می‌خواند و در حافظه نگه می‌دارد
+    function loadExcelData() {
+        const fileInput = document.getElementById('excelFile');
+        if (!fileInput.files.length) return;
+
+        document.getElementById('dataStatus').innerText = "در حال خواندن... ⏳";
+        document.getElementById('dataStatus').style.background = "#fef08a";
+        document.getElementById('dataStatus').style.color = "#854d0e";
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array', cellText:false, cellDates:true});
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const json = XLSX.utils.sheet_to_json(sheet, {header: 1, raw: false});
+            
+            if(json.length < 2) return alert("فایل خالی است!");
+            
+            const headers = json[0].map(h => String(h).trim().replace(/\s+/g, ' '));
+            
+            let colIdx = {
+                date: headers.findIndex(h => h.includes("تاریخ شمسی")),
+                open: headers.findIndex(h => h.includes("اولین")),
+                high: headers.findIndex(h => h.includes("بیشترین")),
+                low: headers.findIndex(h => h.includes("کمترین")),
+                last: headers.findIndex(h => h === "آخرین قیمت" || h.includes("آخرین")),
+                close: headers.findIndex(h => h.includes("پایانی"))
+            };
+
+            if(colIdx.date === -1) return alert("ستونی با عنوان 'تاریخ شمسی' پیدا نشد!");
+            if(colIdx.close === -1) return alert("ستونی با عنوان 'قیمت پایانی' پیدا نشد!");
+
+            // اگر ستونی نبود، پایانی را جایگزین می‌کنیم تا خطا ندهد
+            if(colIdx.open === -1) colIdx.open = colIdx.close;
+            if(colIdx.high === -1) colIdx.high = colIdx.close;
+            if(colIdx.low === -1) colIdx.low = colIdx.close;
+            if(colIdx.last === -1) colIdx.last = colIdx.close;
+
+            rawData = [];
+            for(let i=1; i<json.length; i++) {
+                let row = json[i];
+                if(!row[colIdx.date]) continue;
+                rawData.push({
+                    date: String(row[colIdx.date]).replace(/-/g, '/'),
+                    open: parseFloat(row[colIdx.open]) || 0,
+                    high: parseFloat(row[colIdx.high]) || 0,
+                    low: parseFloat(row[colIdx.low]) || 0,
+                    close: parseFloat(row[colIdx.close]) || 0,
+                    last: parseFloat(row[colIdx.last]) || 0
+                });
+            }
+            rawData.sort((a,b) => a.date.localeCompare(b.date));
+
+            document.getElementById('dataStatus').innerText = `دیتا لود شد (${rawData.length} سطر) ✔️`;
+            document.getElementById('dataStatus').style.background = "#dcfce7";
+            document.getElementById('dataStatus').style.color = "#166534";
+            document.getElementById('extractBtn').disabled = false;
+        };
+        reader.readAsArrayBuffer(fileInput.files[0]);
+    }
+
+    function getJalaliDayOfYear(m, d) {
+        if(m <= 6) return (m - 1) * 31 + d;
+        return 6 * 31 + (m - 7) * 30 + d;
+    }
+
+    // این تابع فرمت‌های دقیق درخواستی تو را می‌سازد (مثلاً 1404-01 یا 1404-q1)
+    function getGroupKey(dateStr, timeframe) {
+        let parts = dateStr.split('/');
+        if(parts.length < 3) return dateStr;
+        let y = parts[0], m = parseInt(parts[1], 10), d = parseInt(parts[2], 10);
+
+        if(timeframe === 'monthly') return `${y}-${String(m).padStart(2, '0')}`;
+        if(timeframe === 'quarterly') return `${y}-q${Math.ceil(m / 3)}`;
+        if(timeframe === 'semi') return `${y}-h${Math.ceil(m / 6)}`;
+        if(timeframe === 'annual') return `${y}`;
+        if(timeframe === 'weekly') {
+            let dayOfYear = getJalaliDayOfYear(m, d);
+            let week = Math.ceil(dayOfYear / 7);
+            return `${y}-w${String(week).padStart(2, '0')}`;
+        }
+        return dateStr; 
+    }
+
+    // تابع ۲: محاسبات را انجام می‌دهد، جدول و چارت را آپدیت می‌کند
+    function processAndRender() {
+        if(rawData.length === 0) return alert("لطفا ابتدا فایل اکسل را وارد کنید.");
+
+        const fromD = document.getElementById('fromDate').value.trim();
+        const toD = document.getElementById('toDate').value.trim();
+        const tf = document.getElementById('timeframe').value;
+        const targetCol = document.getElementById('targetColumn').value; 
+        const timing = document.getElementById('timingPoint').value; 
+
+        // آپدیت عنوان روی چارت
+        const tfText = document.getElementById('timeframe').options[document.getElementById('timeframe').selectedIndex].text.split('(')[0];
+        const colText = document.getElementById('targetColumn').options[document.getElementById('targetColumn').selectedIndex].text;
+        document.getElementById('chartSubtitle').innerText = `${tfText} | ${colText}`;
+
+        // فیلتر تاریخ
+        let filtered = rawData.filter(d => {
+            if(fromD && d.date < fromD) return false;
+            if(toD && d.date > toD) return false;
+            return true;
+        });
+
+        // گروه‌بندی
+        let groups = {};
+        filtered.forEach(row => {
+            let key = getGroupKey(row.date, tf);
+            if(!groups[key]) groups[key] = [];
+            groups[key].push(row);
+        });
+
+        aggregatedData = [];
+        let labels = [];
+        let chartData = [];
+        
+        let tbodyHTML = "";
+
+        Object.keys(groups).sort().forEach(key => {
+            let grp = groups[key];
+            let extractedValue = 0;
+            let exactDateStr = "";
+
+            if (timing === 'first') {
+                extractedValue = grp[0][targetCol];
+                exactDateStr = grp[0].date;
+            } else if (timing === 'last') {
+                extractedValue = grp[grp.length - 1][targetCol];
+                exactDateStr = grp[grp.length - 1].date;
+            } else if (timing === 'middle') {
+                let midIndex = Math.floor((grp.length - 1) / 2);
+                extractedValue = grp[midIndex][targetCol];
+                exactDateStr = grp[midIndex].date;
+            } else if (timing === 'average') {
+                let sum = grp.reduce((acc, row) => acc + row[targetCol], 0);
+                extractedValue = sum / grp.length;
+                exactDateStr = "میانگین محاسبه شده";
+            }
+
+            let finalValue = parseFloat(extractedValue.toFixed(2));
+
+            // دیتایی که قرار است برود داخل اکسل
+            aggregatedData.push({
+                "دوره زمانی": key,
+                "تاریخ روز استخراج شده": exactDateStr,
+                "قیمت استخراج شده": finalValue
+            });
+            
+            // تولید HTML برای جدول پیش‌نمایش
+            tbodyHTML += `<tr>
+                <td><strong>${key}</strong></td>
+                <td style="color: #64748b; font-size: 0.9em;">${exactDateStr}</td>
+                <td style="color: #2563eb; font-weight: bold;">${finalValue.toLocaleString()}</td>
+            </tr>`;
+
+            labels.push(key);
+            chartData.push(finalValue);
+        });
+
+        // رندر جدول و نمودار
+        document.querySelector('#previewTable tbody').innerHTML = tbodyHTML;
+        document.getElementById('exportBtn').style.display = 'block';
+        drawChart(labels, chartData, colText);
+    }
+
+    function drawChart(labels, data, labelName) {
+        if(myChart) myChart.destroy();
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: labelName,
+                    data: data,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: '#2563eb',
+                    pointRadius: labels.length > 50 ? 0 : 3,
+                    fill: true, tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: {
+                    x: { grid: { color: '#e2e8f0' } },
+                    y: { type: 'logarithmic', grid: { color: '#e2e8f0' } }
+                }
+            }
+        });
+    }
+
+    // تابع ۳: فقط دیتای ساخته شده را اکسل می‌کند
+    function exportFilteredData() {
+        if(aggregatedData.length === 0) return alert("دیتایی برای خروجی وجود ندارد!");
+        const ws = XLSX.utils.json_to_sheet(aggregatedData);
+        ws['!cols'] = [ {wch:15}, {wch:25}, {wch:20} ]; 
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, `Data`);
+        XLSX.writeFile(wb, `Extracted_Data_Ehsan.xlsx`);
+    }
+</script>
+
+</body>
+</html>

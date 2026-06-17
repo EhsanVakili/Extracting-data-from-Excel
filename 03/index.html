@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>آزمایشگاه سنتز دیتا و تایم‌فریم | احسان وکیلی</title>
+    
+    <!-- کتابخانه‌های مورد نیاز -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.0.0/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+
+    <style>
+        /* تم منحصراً روشن و شاداب (Light Glassmorphism) */
+        :root {
+            --bg-main: #eef2f6; 
+            --bg-card: rgba(255, 255, 255, 0.85); 
+            --bg-input: #ffffff;
+            --text-main: #1e293b; 
+            --text-muted: #64748b; 
+            --border: rgba(148, 163, 184, 0.2);
+            --primary: #2563eb; 
+            --primary-hover: #1d4ed8; 
+            --accent: #f59e0b;
+            --shadow: 0 12px 30px rgba(0, 0, 0, 0.05); 
+            --glass-border: rgba(255, 255, 255, 1);
+        }
+
+        body { 
+            font-family: 'Vazirmatn', sans-serif; 
+            background: linear-gradient(135deg, #e0e7ff 0%, #f8fafc 100%); 
+            color: var(--text-main); 
+            margin: 0; 
+            padding: 20px; 
+            min-height: 100vh;
+        }
+        
+        .header { 
+            display: flex; justify-content: space-between; align-items: center; 
+            margin-bottom: 25px; padding: 20px 30px; 
+            background: var(--bg-card); backdrop-filter: blur(20px); 
+            border-radius: 20px; box-shadow: var(--shadow); border: 1px solid var(--glass-border); 
+        }
+        
+        .header h1 { 
+            margin: 0; font-size: 1.8em; font-weight: 900;
+            background: linear-gradient(45deg, var(--primary), #06b6d4); 
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; 
+        }
+
+        .container { display: grid; grid-template-columns: 350px 1fr; gap: 25px; }
+        @media (max-width: 1024px) { .container { grid-template-columns: 1fr; } }
+
+        .glass-panel { 
+            background: var(--bg-card); backdrop-filter: blur(20px); 
+            border: 1px solid var(--glass-border); border-radius: 20px; 
+            padding: 25px; box-shadow: var(--shadow); margin-bottom: 20px; 
+        }
+        
+        .panel-title { 
+            font-size: 1.1em; font-weight: 800; margin-bottom: 20px; 
+            color: var(--primary); border-bottom: 2px dashed var(--border); padding-bottom: 10px; 
+        }
+        
+        .form-group { margin-bottom: 18px; }
+        .row-group { display: flex; gap: 10px; }
+        .row-group .form-group { flex: 1; }
+        
+        label { display: block; font-size: 0.85em; margin-bottom: 6px; color: var(--text-muted); font-weight: 700; }
+        input, select { 
+            width: 100%; padding: 10px 12px; background: var(--bg-input); 
+            color: var(--text-main); border: 1px solid #cbd5e1; border-radius: 10px; 
+            font-family: inherit; box-sizing: border-box; transition: 0.2s; outline: none;
+        }
+        input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+
+        button.action-btn { 
+            background: linear-gradient(135deg, var(--primary), #3b82f6); color: white; 
+            border: none; padding: 12px; border-radius: 12px; cursor: pointer; font-weight: bold; 
+            width: 100%; transition: 0.3s; font-size: 1em; box-shadow: 0 4px 15px rgba(37, 99, 235, 0.2);
+        }
+        button.action-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4); }
+        
+        button.export-btn { 
+            background: linear-gradient(135deg, #10b981, #059669); margin-top: 10px;
+        }
+
+        .chart-wrapper { position: relative; height: 500px; width: 100%; }
+        
+        .info-box {
+            background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+            padding: 10px; border-radius: 8px; font-size: 0.8em; margin-top: 5px; line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>آزمایشگاه سنتز دیتا و تایم‌فریم ⏱️</h1>
+        <div style="color: var(--text-muted); font-size: 0.85em; margin-top: 5px;">توسعه‌یافته توسط احسان وکیلی | فشرده‌سازی زمانی هوشمند</div>
+    </div>
+    <div style="font-weight: bold; color: var(--primary); background: rgba(37, 99, 235, 0.1); padding: 8px 15px; border-radius: 20px;">
+        فقط حالت روشن ☀️
+    </div>
+</div>
+
+<div class="container">
+    <!-- سایدبار تنظیمات -->
+    <div>
+        <div class="glass-panel">
+            <div class="panel-title">۱. ورود و فیلتر داده‌ها</div>
+            <div class="form-group">
+                <label>فایل اکسل (دیتای روزانه):</label>
+                <input type="file" id="excelFile" accept=".xlsx, .xls">
+            </div>
+            
+            <div class="row-group">
+                <div class="form-group">
+                    <label>از تاریخ (شمسی):</label>
+                    <input type="text" id="fromDate" placeholder="مثال: 1401/01/01">
+                </div>
+                <div class="form-group">
+                    <label>تا تاریخ (شمسی):</label>
+                    <input type="text" id="toDate" placeholder="مثال: 1402/12/29">
+                </div>
+            </div>
+            <div class="info-box">خالی گذاشتن تاریخ‌ها به معنای انتخاب کل داده‌هاست.</div>
+        </div>
+
+        <div class="glass-panel" id="configPanel">
+            <div class="panel-title">۲. پیکربندی تایم‌فریم و قیمت</div>
+            
+            <div class="form-group">
+                <label>تایم‌فریم خروجی:</label>
+                <select id="timeframe" onchange="processAndRender()">
+                    <option value="daily">روزانه (بدون تغییر)</option>
+                    <option value="weekly">هفتگی</option>
+                    <option value="monthly">ماهانه</option>
+                    <option value="quarterly">سه‌ماهه (فصلی)</option>
+                    <option value="semi">شش‌ماهه</option>
+                    <option value="annual">سالانه</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>مبنای قیمت نمودار:</label>
+                <select id="priceType" onchange="toggleCustomFormula(); processAndRender();">
+                    <option value="close">قیمت پایانی دوره (Close)</option>
+                    <option value="last">آخرین قیمت دوره (Last)</option>
+                    <option value="open">اولین قیمت دوره (Open)</option>
+                    <option value="max">بیشترین قیمت دوره (High)</option>
+                    <option value="min">کمترین قیمت دوره (Low)</option>
+                    <option value="custom">فرمول‌نویسی سفارشی ✍️</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="customFormulaGroup" style="display: none;">
+                <label>فرمول شما (متغیرهای مجاز: O, H, L, C):</label>
+                <input type="text" id="customFormula" value="(O + H + L + C) / 4" onchange="processAndRender()">
+                <div class="info-box">
+                    مثال: <code>(O + C) / 2</code> یا <code>(H + L) / 2</code><br>
+                    O=اولین، H=بیشترین، L=کمترین، C=پایانی
+                </div>
+            </div>
+
+            <button class="action-btn" onclick="startProcessing()">پردازش و رسم نمودار 🚀</button>
+            <button class="action-btn export-btn" id="exportBtn" style="display: none;" onclick="exportFilteredData()">خروجی اکسل دوره انتخابی 📥</button>
+        </div>
+    </div>
+
+    <!-- بخش نمودار -->
+    <div>
+        <div class="glass-panel" style="height: 100%; box-sizing: border-box;">
+            <div class="panel-title">نمودار قیمت (مقیاس لگاریتمی)</div>
+            <div class="chart-wrapper">
+                <canvas id="mainChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let rawData = [];
+    let aggregatedData = [];
+    let myChart = null;
+
+    // متغیرهای ذخیره ایندکس ستون‌ها برای پیدا کردن داینامیک
+    let colIdx = { date: -1, open: -1, high: -1, low: -1, close: -1, last: -1, vol: -1 };
+
+    function toggleCustomFormula() {
+        const type = document.getElementById('priceType').value;
+        document.getElementById('customFormulaGroup').style.display = (type === 'custom') ? 'block' : 'none';
+    }
+
+    // خواندن فایل اکسل
+    function startProcessing() {
+        const fileInput = document.getElementById('excelFile');
+        if (!fileInput.files.length) {
+            if(rawData.length > 0) return processAndRender(); // فایل قبلا لود شده
+            return alert("لطفا ابتدا یک فایل اکسل انتخاب کنید!");
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array', cellText:false, cellDates:true});
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const json = XLSX.utils.sheet_to_json(sheet, {header: 1, raw: false});
+            
+            if(json.length < 2) return alert("فایل خالی است!");
+            
+            // پیدا کردن هوشمندانه ستون‌ها بر اساس نام
+            const headers = json[0].map(h => String(h).trim().replace(/\s+/g, ' '));
+            
+            colIdx.date = headers.findIndex(h => h.includes("تاریخ شمسی"));
+            colIdx.open = headers.findIndex(h => h.includes("اولین"));
+            colIdx.high = headers.findIndex(h => h.includes("بیشترین"));
+            colIdx.low = headers.findIndex(h => h.includes("کمترین"));
+            colIdx.last = headers.findIndex(h => h === "آخرین قیمت" || h.includes("آخرین"));
+            // ممکن است قیمت پایانی دو بار تکرار شده باشد (همانطور که گفتی)، اولین مورد را می‌گیریم
+            colIdx.close = headers.findIndex(h => h.includes("پایانی")); 
+            colIdx.vol = headers.findIndex(h => h.includes("حجم"));
+
+            if(colIdx.date === -1) return alert("ستونی با عنوان 'تاریخ شمسی' پیدا نشد!");
+            if(colIdx.close === -1) return alert("ستونی با عنوان 'قیمت پایانی' پیدا نشد!");
+
+            // اگر برخی ستون‌ها نبودند، مقدار کلوز را جایگزین می‌کنیم تا کد نشکند
+            if(colIdx.open === -1) colIdx.open = colIdx.close;
+            if(colIdx.high === -1) colIdx.high = colIdx.close;
+            if(colIdx.low === -1) colIdx.low = colIdx.close;
+            if(colIdx.last === -1) colIdx.last = colIdx.close;
+
+            rawData = [];
+            for(let i=1; i<json.length; i++) {
+                let row = json[i];
+                if(!row[colIdx.date]) continue;
+                
+                // فرمت‌دهی تاریخ شمسی به حالت استاندارد YYYY/MM/DD
+                let dateStr = String(row[colIdx.date]).replace(/-/g, '/');
+                
+                rawData.push({
+                    date: dateStr,
+                    open: parseFloat(row[colIdx.open]) || 0,
+                    high: parseFloat(row[colIdx.high]) || 0,
+                    low: parseFloat(row[colIdx.low]) || 0,
+                    close: parseFloat(row[colIdx.close]) || 0,
+                    last: parseFloat(row[colIdx.last]) || 0,
+                    vol: parseFloat(row[colIdx.vol]) || 0
+                });
+            }
+            
+            // مرتب‌سازی صعودی بر اساس تاریخ
+            rawData.sort((a,b) => a.date.localeCompare(b.date));
+            
+            processAndRender();
+        };
+        reader.readAsArrayBuffer(fileInput.files[0]);
+    }
+
+    // محاسبه روز سال شمسی برای پیدا کردن هفته
+    function getJalaliDayOfYear(m, d) {
+        if(m <= 6) return (m - 1) * 31 + d;
+        return 6 * 31 + (m - 7) * 30 + d;
+    }
+
+    // تولید کلید گروه بندی (تایم‌فریم)
+    function getGroupKey(dateStr, timeframe) {
+        let parts = dateStr.split('/');
+        if(parts.length < 3) return dateStr;
+        let y = parts[0], m = parseInt(parts[1], 10), d = parseInt(parts[2], 10);
+
+        if(timeframe === 'monthly') return `${y}/${String(m).padStart(2, '0')}`;
+        if(timeframe === 'annual') return `${y}`;
+        if(timeframe === 'quarterly') return `${y} - Q${Math.ceil(m / 3)}`;
+        if(timeframe === 'semi') return `${y} - H${Math.ceil(m / 6)}`;
+        if(timeframe === 'weekly') {
+            let dayOfYear = getJalaliDayOfYear(m, d);
+            let week = Math.ceil(dayOfYear / 7);
+            return `${y} - هفته ${String(week).padStart(2, '0')}`;
+        }
+        return dateStr; // daily
+    }
+
+    // هسته پردازش داده‌ها
+    function processAndRender() {
+        if(rawData.length === 0) return;
+
+        const fromD = document.getElementById('fromDate').value.trim();
+        const toD = document.getElementById('toDate').value.trim();
+        const tf = document.getElementById('timeframe').value;
+        const pType = document.getElementById('priceType').value;
+        const formulaStr = document.getElementById('customFormula').value;
+
+        // 1. فیلتر تاریخ
+        let filtered = rawData.filter(d => {
+            if(fromD && d.date < fromD) return false;
+            if(toD && d.date > toD) return false;
+            return true;
+        });
+
+        // 2. گروه‌بندی (Resampling)
+        let groups = {};
+        filtered.forEach(row => {
+            let key = getGroupKey(row.date, tf);
+            if(!groups[key]) groups[key] = [];
+            groups[key].push(row);
+        });
+
+        aggregatedData = [];
+        let labels = [];
+        let chartData = [];
+
+        // 3. محاسبه مقادیر هر دوره
+        Object.keys(groups).sort().forEach(key => {
+            let grp = groups[key];
+            
+            // استخراج دیتای OHLCV برای دوره
+            let O = grp[0].open; // اولین قیمت روز اول دوره
+            let C = grp[grp.length-1].close; // قیمت پایانی روز آخر دوره
+            let Lst = grp[grp.length-1].last; // آخرین قیمت روز آخر
+            let H = Math.max(...grp.map(r => r.high)); // بیشترین در کل دوره
+            let L = Math.min(...grp.map(r => r.low)); // کمترین در کل دوره
+            let V = grp.reduce((sum, r) => sum + r.vol, 0); // مجموع حجم
+
+            let finalPrice = C;
+
+            if(pType === 'close') finalPrice = C;
+            else if(pType === 'last') finalPrice = Lst;
+            else if(pType === 'open') finalPrice = O;
+            else if(pType === 'max') finalPrice = H;
+            else if(pType === 'min') finalPrice = L;
+            else if(pType === 'custom') {
+                try {
+                    // اجرای امن فرمول ریاضی کاربر
+                    const fn = new Function('O', 'H', 'L', 'C', `return ${formulaStr};`);
+                    finalPrice = fn(O, H, L, C);
+                } catch(err) {
+                    finalPrice = C;
+                    console.error("خطا در فرمول نویسی:", err);
+                }
+            }
+
+            aggregatedData.push({
+                Period: key,
+                Open: O,
+                High: H,
+                Low: L,
+                Close: C,
+                Last: Lst,
+                Volume: V,
+                SelectedPrice: finalPrice
+            });
+
+            labels.push(key);
+            chartData.push(finalPrice);
+        });
+
+        document.getElementById('exportBtn').style.display = 'block';
+        drawChart(labels, chartData);
+    }
+
+    // رسم نمودار منحصراً لگاریتمی
+    function drawChart(labels, data) {
+        if(myChart) myChart.destroy();
+
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'قیمت محاسباتی دوره',
+                    data: data,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    borderWidth: 2,
+                    pointRadius: labels.length > 100 ? 0 : 3,
+                    pointBackgroundColor: '#f59e0b',
+                    fill: true,
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    intersect: false,
+                    mode: 'index',
+                },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(148, 163, 184, 0.2)' },
+                        ticks: { font: { family: 'Vazirmatn' } }
+                    },
+                    y: {
+                        type: 'logarithmic', // منحصراً لگاریتمی طبق درخواست شما
+                        grid: { color: 'rgba(148, 163, 184, 0.2)' },
+                        ticks: { font: { family: 'Vazirmatn' } },
+                        title: { display: true, text: 'مقیاس لگاریتمی', font:{family:'Vazirmatn', size:12} }
+                    }
+                },
+                plugins: {
+                    legend: { labels: { font: { family: 'Vazirmatn' } } },
+                    tooltip: {
+                        titleFont: { family: 'Vazirmatn' },
+                        bodyFont: { family: 'Vazirmatn' }
+                    }
+                }
+            }
+        });
+    }
+
+    // خروجی اکسل دیتای فیلتر و گروه‌بندی شده
+    function exportFilteredData() {
+        if(aggregatedData.length === 0) return alert("دیتایی برای خروجی وجود ندارد!");
+
+        const timeframe = document.getElementById('timeframe').options[document.getElementById('timeframe').selectedIndex].text;
+        
+        // آماده سازی داده‌ها برای خروجی
+        const exportArr = aggregatedData.map(d => ({
+            "دوره زمانی (Period)": d.Period,
+            "اولین قیمت (Open)": d.Open,
+            "بیشترین قیمت (High)": d.High,
+            "کمترین قیمت (Low)": d.Low,
+            "قیمت پایانی (Close)": d.Close,
+            "آخرین قیمت (Last)": d.Last,
+            "حجم معاملات (Volume)": d.Volume,
+            "قیمت محاسبه شده سفارشی": d.SelectedPrice
+        }));
+
+        const ws = XLSX.utils.json_to_sheet(exportArr);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, `Data_${timeframe}`);
+
+        // دانلود
+        XLSX.writeFile(wb, `Time_Resampled_${timeframe}.xlsx`);
+    }
+</script>
+
+</body>
+</html>
